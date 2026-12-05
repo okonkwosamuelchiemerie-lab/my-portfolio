@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Portfolio Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        (function () { var t = 'dark'; try { t = localStorage.getItem('theme') || 'dark'; } catch (e) {} document.documentElement.setAttribute('data-theme', t); })();
+    </script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { padding: 2rem 1rem 4rem; }
+        .wrap { max-width: 860px; margin: 0 auto; }
+        .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+        h1 { font-size: 1.6rem; }
+        .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; margin-bottom: 1.5rem; }
+        .panel h2 { font-size: 1.1rem; margin-bottom: 1rem; }
+        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
+        .hint { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.3rem; }
+        .msg { padding: 0.7rem 1rem; border-radius: 10px; margin-bottom: 1rem; font-size: 0.92rem; }
+        .msg.err { background: rgba(239,68,68,.12); color: #f87171; }
+        .msg.ok { background: rgba(34,197,94,.12); color: #4ade80; }
+        .item { display: flex; gap: 1rem; align-items: center; padding: 0.8rem 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+        .item:first-of-type { border-top: 0; }
+        .item img { width: 88px; height: 55px; object-fit: cover; border-radius: 8px; background: var(--surface-hover); }
+        .item .info { flex: 1; min-width: 160px; }
+        .item .info b { display: block; }
+        .item .info span { color: var(--text-muted); font-size: 0.82rem; word-break: break-all; }
+        .acts { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .sm { padding: 0.45rem 0.8rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-hover); color: var(--text); cursor: pointer; font: inherit; font-size: 0.85rem; }
+        .sm.danger { color: #f87171; }
+        .sm:disabled { opacity: .4; cursor: default; }
+        .preview { max-width: 220px; border-radius: 10px; margin-top: 0.6rem; display: block; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top">
+        <h1>Portfolio Admin</h1>
+        <div class="acts"><a class="sm" href="index.html" style="text-decoration:none">View site</a><button class="sm" id="logoutBtn" hidden>Log out</button></div>
+    </div>
+    <div id="msg" hidden></div>
+
+    <div id="notConfigured" class="panel" hidden>
+        <h2>Not set up yet</h2>
+        <p class="hint">Open <b>config.js</b> and paste your Supabase URL and anon key, then upload the site again. See SETUP.md.</p>
+    </div>
+
+    <form id="loginForm" class="panel" hidden>
+        <h2>Log in</h2>
+        <div class="form-group"><label for="lemail">Email</label><input type="email" id="lemail" required autocomplete="username"></div>
+        <div class="form-group"><label for="lpass">Password</label><input type="password" id="lpass" required autocomplete="current-password"></div>
+        <button class="btn btn-primary" type="submit">Log in</button>
+    </form>
+
+    <div id="app" hidden>
+        <form id="projForm" class="panel">
+            <h2 id="formTitle">Add a project</h2>
+            <input type="hidden" id="pid">
+            <div class="form-group"><label for="ptitle">Project name</label><input type="text" id="ptitle" required maxlength="80"></div>
+            <div class="form-group"><label for="pdesc">Description</label><textarea id="pdesc" required maxlength="400" placeholder="One or two sentences about what it does"></textarea></div>
+            <div class="form-group"><label for="ptags">Tech used (separate with commas)</label><input type="text" id="ptags" placeholder="HTML, CSS, JavaScript"></div>
+            <div class="form-group"><label for="plive">Live link</label><input type="url" id="plive" placeholder="https://..."></div>
+            <div class="row2">
+                <div class="form-group"><label for="l2label">Second button text (optional)</label><input type="text" id="l2label" placeholder="View on Figma" maxlength="30"></div>
+                <div class="form-group"><label for="l2url">Second button link</label><input type="url" id="l2url" placeholder="https://..."></div>
+            </div>
+            <div class="form-group">
+                <label for="pfile">Screenshot</label>
+                <input type="file" id="pfile" accept="image/*">
+                <p class="hint">Upload a screenshot, or paste an image link below.</p>
+                <input type="url" id="pimg" placeholder="https://... (optional)" style="margin-top:.5rem">
+                <img id="prev" class="preview" alt="" hidden>
+            </div>
+            <div class="acts">
+                <button class="btn btn-primary" type="submit" id="saveBtn">Save project</button>
+                <button class="sm" type="button" id="cancelBtn" hidden>Cancel edit</button>
+            </div>
+        </form>
+
+        <div class="panel">
+            <h2>Your projects</h2>
+            <p class="hint" style="margin-bottom:.8rem">Top of the list shows first on your site.</p>
+            <div id="list"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+    var cfg = window.PORTFOLIO_CONFIG || {};
+    var $ = function (id) { return document.getElementById(id); };
+    function show(el, on) { el.hidden = !on; }
+    function say(text, ok) {
+        var m = $('msg'); m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); m.hidden = !text;
+        if (text && ok) setTimeout(function () { m.hidden = true; }, 3500);
+    }
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !window.supabase) { show($('notConfigured'), true); return; }
+    var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    var projects = [];
+
+    function compress(file) {
+        return new Promise(function (resolve) {
+            if (!/^image\/(png|jpe?g|webp)$/.test(file.type)) return resolve(file);
+            var img = new Image(), url = URL.createObjectURL(file);
+            img.onload = function () {
+                var s = Math.min(1, 1200 / img.width), c = document.createElement('canvas');
+                c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                URL.revokeObjectURL(url);
+                c.toBlob(function (b) { resolve(b || file); }, 'image/jpeg', 0.85);
+            };
+            img.onerror = function () { resolve(file); };
+            img.src = url;
+        });
+    }
+
+    function resetForm() {
+        $('projForm').reset(); $('pid').value = ''; $('formTitle').textContent = 'Add a project';
+        show($('cancelBtn'), false); show($('prev'), false);
+    }
+    function fillForm(p) {
+        $('pid').value = p.id; $('ptitle').value = p.title; $('pdesc').value = p.description || '';
+        $('ptags').value = (p.tags || []).join(', '); $('plive').value = p.live_url || '';
+        $('l2label').value = p.link2_label || ''; $('l2url').value = p.link2_url || '';
+        $('pimg').value = p.image_url || ''; $('pfile').value = '';
+        if (p.image_url) { $('prev').src = p.image_url; show($('prev'), true); }
+        $('formTitle').textContent = 'Edit project'; show($('cancelBtn'), true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function render() {
+        var list = $('list'); list.textContent = '';
+        if (!projects.length) { var e = document.createElement('p'); e.className = 'hint'; e.textContent = 'No projects yet. Add your first one above.'; list.appendChild(e); return; }
+        projects.forEach(function (p, i) {
+            var row = document.createElement('div'); row.className = 'item';
+            var im = document.createElement('img'); im.src = p.image_url || ''; im.alt = '';
+            var info = document.createElement('div'); info.className = 'info';
+            var b = document.createElement('b'); b.textContent = p.title;
+            var s = document.createElement('span'); s.textContent = p.live_url || '';
+            info.appendChild(b); info.appendChild(s);
+            var acts = document.createElement('div'); acts.className = 'acts';
+            function btn(label, fn, cls, dis) { var x = document.createElement('button'); x.type = 'button'; x.className = 'sm ' + (cls || ''); x.textContent = label; x.disabled = !!dis; x.onclick = fn; acts.appendChild(x); }
+            btn('Up', function () { move(i, -1); }, '', i === 0);
+            btn('Down', function () { move(i, 1); }, '', i === projects.length - 1);
+            btn('Edit', function () { fillForm(p); });
+            btn('Delete', function () { remove(p); }, 'danger');
+            row.appendChild(im); row.appendChild(info); row.appendChild(acts); list.appendChild(row);
+        });
+    }
+
+    async function load() {
+        var r = await sb.from('projects').select('*').order('position', { ascending: true });
+        if (r.error) { say('Could not load projects: ' + r.error.message); return; }
+        projects = r.data || []; render();
+    }
+    async function move(i, d) {
+        var j = i + d; if (j < 0 || j >= projects.length) return;
+        var a = projects[i], b = projects[j];
+        var r1 = await sb.from('projects').update({ position: b.position }).eq('id', a.id);
+        var r2 = await sb.from('projects').update({ position: a.position }).eq('id', b.id);
+        if (r1.error || r2.error) { say('Could not reorder. Try again.'); return; }
+        await load();
+    }
+    async function remove(p) {
+        if (!window.confirm('Delete "' + p.title + '" from your site?')) return;
+        var r = await sb.from('projects').delete().eq('id', p.id);
+        if (r.error) { say('Could not delete: ' + r.error.message); return; }
+        say('Deleted.', true); await load();
+    }
+
+    $('pfile').addEventListener('change', function () {
+        var f = this.files[0]; if (!f) return;
+        $('prev').src = URL.createObjectURL(f); show($('prev'), true);
+    });
+    $('cancelBtn').onclick = resetForm;
+
+    $('projForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var btn = $('saveBtn'); btn.disabled = true; btn.textContent = 'Saving...';
+        try {
+            var image = $('pimg').value.trim();
+            var f = $('pfile').files[0];
+            if (f) {
+                var blob = await compress(f);
+                var path = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+                var up = await sb.storage.from('project-images').upload(path, blob, { contentType: blob.type || 'image/jpeg' });
+                if (up.error) throw up.error;
+                image = sb.storage.from('project-images').getPublicUrl(path).data.publicUrl;
+            }
+            var row = {
+                title: $('ptitle').value.trim(),
+                description: $('pdesc').value.trim(),
+                tags: $('ptags').value.split(',').map(function (t) { return t.trim(); }).filter(Boolean),
+                live_url: $('plive').value.trim() || null,
+                link2_label: $('l2label').value.trim() || null,
+                link2_url: $('l2url').value.trim() || null,
+                image_url: image || null
+            };
+            var id = $('pid').value, r;
+            if (id) { r = await sb.from('projects').update(row).eq('id', id); }
+            else {
+                var top = projects.length ? Math.min.apply(null, projects.map(function (p) { return p.position; })) - 1 : 0;
+                row.position = top; r = await sb.from('projects').insert(row);
+            }
+            if (r.error) throw r.error;
+            say(id ? 'Project updated.' : 'Project added. It is live on your site now.', true);
+            resetForm(); await load();
+        } catch (err) { say('Could not save: ' + (err.message || err)); }
+        btn.disabled = false; btn.textContent = 'Save project';
+    });
+
+    $('loginForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var r = await sb.auth.signInWithPassword({ email: $('lemail').value.trim(), password: $('lpass').value });
+        if (r.error) { say('Wrong email or password.'); return; }
+        say(''); start();
+    });
+    $('logoutBtn').onclick = async function () { await sb.auth.signOut(); location.reload(); };
+
+    async function start() {
+        var s = await sb.auth.getSession();
+        var on = !!(s.data && s.data.session);
+        show($('loginForm'), !on); show($('app'), on); show($('logoutBtn'), on);
+        if (on) load();
+    }
+    start();
+})();
+</script>
+</body>
+</html>

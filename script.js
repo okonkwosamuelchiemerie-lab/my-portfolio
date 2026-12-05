@@ -93,32 +93,25 @@ const revealObserver = new IntersectionObserver((entries) => {
             entry.target.classList.add('active');
         }
     });
-}, { threshold: 0.1, rootMargin: '0px 0px -60px 0px' });
+}, { threshold: 0.05, rootMargin: '0px 0px -10px 0px' });
 
 document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
 
-// ===== CONTACT FORM =====
+// ===== CONTACT FORM (opens WhatsApp with the message ready to send) =====
+const WHATSAPP_NUMBER = '2348163013017';
 const contactForm = document.getElementById('contactForm');
 if (contactForm) {
     contactForm.addEventListener('submit', function(e) {
         e.preventDefault();
-        const btn = this.querySelector('button[type="submit"]');
-        const originalHTML = btn.innerHTML;
-        
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
-        btn.disabled = true;
-        
-        setTimeout(() => {
-            btn.innerHTML = '<i class="fas fa-check"></i> Message Sent!';
-            btn.style.background = '#22c55e';
-            this.reset();
-            
-            setTimeout(() => {
-                btn.innerHTML = originalHTML;
-                btn.style.background = '';
-                btn.disabled = false;
-            }, 3000);
-        }, 1500);
+        const name = document.getElementById('name').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const message = document.getElementById('message').value.trim();
+        const text = 'Hello Samuel, my name is ' + name + '.\n\n' + message +
+            '\n\nMy WhatsApp number: ' + phone + '\n(Sent from your portfolio)';
+        const url = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(text);
+        const win = window.open(url, '_blank', 'noopener');
+        if (!win) { window.location.href = url; }
+        this.reset();
     });
 }
 

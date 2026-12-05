@@ -926,8 +926,8 @@ footer .heart {
 /* ===== SCROLL REVEAL ===== */
 .reveal {
     opacity: 0;
-    transform: translateY(50px);
-    transition: all 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+    transform: translateY(18px);
+    transition: opacity 0.35s ease-out, transform 0.35s ease-out;
 }
 
 .reveal.active {
@@ -1017,3 +1017,7 @@ footer .heart {
 [data-theme="light"] .project-image {
     background: linear-gradient(145deg, #ece9e4, #dedad3);
 }
+
+/* Profile photo framing: keep the face in view */
+.hero-image img, .about-img img { object-position: center 20%; }
+.hero-image img { opacity: 1; }
